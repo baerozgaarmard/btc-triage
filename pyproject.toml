@@ -9,5 +9,8 @@ dependencies = []
 [project.scripts]
 satcheck = "satcheck:main"
 
+[tool.vercel]
+entrypoint = "api.triage:handler"
+
 [tool.pytest.ini_options]
 testpaths = ["."]

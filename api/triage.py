@@ -12,6 +12,8 @@ from urllib.parse import parse_qs, urlparse
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import satcheck  # noqa: E402
 
+_INDEX_HTML = Path(__file__).resolve().parent.parent / "public" / "index.html"
+
 
 def handle_query(mode: str, q: str = "", network: str = "mainnet") -> tuple[int, dict]:
     """Dispatch stateless API request to satcheck primitives."""
@@ -45,18 +47,21 @@ def handle_query(mode: str, q: str = "", network: str = "mainnet") -> tuple[int,
 class handler(BaseHTTPRequestHandler):
     def do_GET(self) -> None:
         parsed = urlparse(self.path)
+        if parsed.path in ("", "/", "/index.html") and not parsed.query:
+            html_bytes = _INDEX_HTML.read_bytes()
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.end_headers()
+            self.wfile.write(html_bytes)
+            return
+
         params = parse_qs(parsed.query)
         mode = params.get("mode", [""])[0].strip()
         q = params.get("q", [""])[0]
         network = params.get("network", ["mainnet"])[0].strip() or "mainnet"
 
         status, payload = handle_query(mode, q, network)
-        body = json.dumps(payload).encode("utf-8")
-        self.send_response(status)
-        self.send_header("Content-Type", "application/json; charset=utf-8")
-        self.send_header("Cache-Control", "no-store")
-        self.end_headers()
-        self.wfile.write(body)
+        self._send_json(status, payload)
 
     def do_POST(self) -> None:
         length = int(self.headers.get("Content-Length", "0") or 0)
