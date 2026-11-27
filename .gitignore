@@ -5,3 +5,6 @@ __pycache__/
 .vercel/
 .agent/
 .codebase-memory/
+
+.vercel
+.env*

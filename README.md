@@ -1,5 +1,7 @@
 # btc-triage (`satcheck`)
 
+**Live Web Demo:** https://btc-triage.vercel.app
+
 Zero-dependency Bitcoin address validator, raw transaction decoder, and live mempool stuck-transaction triage tool.
 
 Built with pure Python standard library primitives (`hashlib`, `io`, `urllib.request`, `json`, `argparse`) — no third-party crypto SDK wrappers and no AI/LLM fluff.
