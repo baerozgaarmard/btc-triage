@@ -141,3 +141,16 @@ def test_cli_invalid_address_exits_nonzero(capsys):
     rc = satcheck.main(["addr", "not-a-btc-address"])
     assert rc == 2
     assert "INVALID" in capsys.readouterr().out
+
+
+def test_api_handler_dispatch():
+    from api.triage import handle_query
+
+    status, data = handle_query("addr", "bc1p0xlxvlhemja6c4dqv22uapctqupfhlxm9h8z3k2e72q4k9hcz7vqzk5jj0")
+    assert status == 200
+    assert data["valid"] is True
+    assert data["script_type"] == "P2TR (Taproot)"
+
+    bad_status, bad_data = handle_query("unknown_mode", "abc")
+    assert bad_status == 400
+    assert "error" in bad_data

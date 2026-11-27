@@ -30,6 +30,10 @@ python satcheck.py tx b413ea32ed2d2fb6ea4b821fc37ebf3ea7a0d68b78b6830ab0aadb5852
 python satcheck.py --json raw <tx_hex>
 ```
 
+## Web UI & Vercel Serverless API
+
+Includes a zero-build static web UI ([public/index.html](public/index.html)) backed by a Python `BaseHTTPRequestHandler` serverless function ([api/triage.py](api/triage.py)) exposing `GET/POST /api/triage` (`mode=fees|addr|raw|tx|recent`).
+
 ## Run tests
 
 ```bash

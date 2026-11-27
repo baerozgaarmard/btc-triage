@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>btc-triage — Bitcoin Address, Raw TX &amp; Mempool Diagnostics</title>
+  <style>
+    :root {
+      --bg: #0b0f14;
+      --card: #121821;
+      --border: #233042;
+      --text: #e6edf3;
+      --muted: #8b9bb0;
+      --accent: #f7931a;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --bad: #ef4444;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    main { max-width: 880px; margin: 0 auto; padding: 28px 18px 48px; }
+    header { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; align-items: baseline; margin-bottom: 16px; }
+    h1 { margin: 0; font-size: 22px; letter-spacing: -0.3px; }
+    h1 span { color: var(--accent); font-family: var(--mono); }
+    .sub { color: var(--muted); font-size: 13px; }
+    .sub a { color: var(--text); }
+    .fees-bar {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+      gap: 8px; margin-bottom: 18px;
+    }
+    .fee-box {
+      background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px;
+    }
+    .fee-box small { display: block; color: var(--muted); font-size: 11px; text-transform: uppercase; }
+    .fee-box strong { font-family: var(--mono); font-size: 16px; color: var(--accent); }
+    .panel {
+      background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 16px;
+    }
+    .tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+    .tab {
+      background: transparent; color: var(--muted); border: 1px solid var(--border);
+      padding: 6px 12px; border-radius: 6px; cursor: pointer; font-weight: 600; font-size: 13px;
+    }
+    .tab.active { background: var(--accent); color: #111; border-color: var(--accent); }
+    .row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+    textarea, input, select {
+      background: #090d12; color: var(--text); border: 1px solid var(--border);
+      border-radius: 6px; padding: 9px 11px; font-family: var(--mono); font-size: 13px;
+    }
+    textarea, input[type="text"] { flex: 1; min-width: 240px; }
+    button.primary {
+      background: var(--accent); color: #111; border: 0; border-radius: 6px;
+      padding: 9px 16px; font-weight: 700; cursor: pointer;
+    }
+    button.ghost {
+      background: transparent; color: var(--muted); border: 1px solid var(--border);
+      border-radius: 6px; padding: 5px 10px; font-size: 12px; cursor: pointer;
+    }
+    button.ghost:hover { color: var(--text); border-color: #3c506b; }
+    button:disabled { opacity: 0.6; cursor: wait; }
+    .samples { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    .samples span { color: var(--muted); font-size: 12px; }
+    #result { margin-top: 16px; }
+    .kv {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 8px; margin-bottom: 12px;
+    }
+    .kv > div { background: #090d12; border: 1px solid var(--border); border-radius: 6px; padding: 8px 10px; }
+    .kv small { display: block; color: var(--muted); font-size: 11px; }
+    .kv code { font-family: var(--mono); font-size: 13px; word-break: break-all; }
+    .badge { display: inline-block; padding: 2px 7px; border-radius: 4px; font-size: 11px; font-weight: 700; }
+    .ok { background: rgba(34, 197, 94, .18); color: var(--ok); }
+    .warn { background: rgba(245, 158, 11, .18); color: var(--warn); }
+    .bad { background: rgba(239, 68, 68, .18); color: var(--bad); }
+    ul.findings { margin: 8px 0 0; padding-left: 18px; }
+    ul.findings li { margin: 4px 0; }
+    pre {
+      margin: 12px 0 0; padding: 12px; background: #090d12; border: 1px solid var(--border);
+      border-radius: 6px; overflow-x: auto; font-family: var(--mono); font-size: 12px;
+    }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <div>
+      <h1><span>btc-triage</span> · satcheck</h1>
+      <div class="sub">Zero-dependency Bitcoin address, raw tx &amp; mempool stuck-tx diagnostics (pure Python stdlib + Esplora).</div>
+    </div>
+    <div class="sub">
+      <a href="https://github.com/baerozgaarmard/btc-triage" target="_blank" rel="noreferrer">GitHub Source ↗</a>
+    </div>
+  </header>
+
+  <section class="fees-bar" id="feesBar">
+    <div class="fee-box"><small>Next Block</small><strong id="fFast">…</strong></div>
+    <div class="fee-box"><small>~30 Min</small><strong id="fHalf">…</strong></div>
+    <div class="fee-box"><small>~1 Hour</small><strong id="fHour">…</strong></div>
+    <div class="fee-box"><small>Min Relay</small><strong id="fMin">…</strong></div>
+  </section>
+
+  <section class="panel">
+    <div class="tabs">
+      <button class="tab active" data-mode="tx">Triage TXID</button>
+      <button class="tab" data-mode="addr">Verify Address</button>
+      <button class="tab" data-mode="raw">Decode Raw Hex</button>
+    </div>
+
+    <form id="form" class="row">
+      <input id="query" type="text" placeholder="Paste 64-char Bitcoin txid..." required />
+      <select id="network" aria-label="Network">
+        <option value="mainnet" selected>mainnet</option>
+        <option value="testnet">testnet</option>
+      </select>
+      <button class="primary" id="submitBtn" type="submit">Inspect</button>
+    </form>
+
+    <div class="samples">
+      <span>Quick tests:</span>
+      <button type="button" class="ghost" id="btnRecent">Live Unconfirmed TX</button>
+      <button type="button" class="ghost" id="btnTaproot">Taproot (bc1p…)</button>
+      <button type="button" class="ghost" id="btnP2PKH">Genesis P2PKH (1A1z…)</button>
+    </div>
+
+    <div id="result"></div>
+  </section>
+</main>
+
+<script>
+  const tabs = document.querySelectorAll('.tab');
+  const queryEl = document.getElementById('query');
+  const netEl = document.getElementById('network');
+  const resultEl = document.getElementById('result');
+  const submitBtn = document.getElementById('submitBtn');
+  let mode = 'tx';
+
+  const placeholders = {
+    tx: 'Paste 64-char Bitcoin txid...',
+    addr: 'Paste Base58Check (1.../3...) or Bech32/Bech32m (bc1q.../bc1p...) address...',
+    raw: 'Paste raw Bitcoin transaction hex...'
+  };
+
+  function setMode(next) {
+    mode = next;
+    tabs.forEach(t => t.classList.toggle('active', t.dataset.mode === next));
+    queryEl.placeholder = placeholders[next];
+  }
+  tabs.forEach(t => t.addEventListener('click', () => setMode(t.dataset.mode)));
+
+  async function api(payload) {
+    const res = await fetch('/api/triage', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+    return data;
+  }
+
+  async function loadFees() {
+    try {
+      const f = await api({ mode: 'fees', network: netEl.value });
+      document.getElementById('fFast').textContent = `${f.fastestFee} sat/vB`;
+      document.getElementById('fHalf').textContent = `${f.halfHourFee} sat/vB`;
+      document.getElementById('fHour').textContent = `${f.hourFee} sat/vB`;
+      document.getElementById('fMin').textContent = `${f.minimumFee} sat/vB`;
+    } catch {
+      document.getElementById('fFast').textContent = 'offline';
+    }
+  }
+  netEl.addEventListener('change', loadFees);
+  loadFees();
+
+  function esc(s) {
+    return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  }
+
+  function renderResult(data) {
+    let summary = '';
+    if (mode === 'addr') {
+      const badge = data.valid ? '<span class="badge ok">VALID</span>' : '<span class="badge bad">INVALID</span>';
+      summary = `<div class="kv">
+        <div><small>Status</small>${badge} ${esc(data.network || '')}</div>
+        <div><small>Script Type</small><code>${esc(data.script_type || data.error || '-')}</code></div>
+        <div><small>Encoding</small><code>${esc(data.encoding || '-')}</code></div>
+        <div><small>Program</small><code>${esc(data.program_hex || '-')}</code></div>
+      </div>`;
+    } else if (mode === 'tx') {
+      const badge = data.confirmed
+        ? `<span class="badge ok">CONFIRMED #${esc(data.block_height)}</span>`
+        : '<span class="badge warn">UNCONFIRMED</span>';
+      const rbf = data.rbf_signaled ? '<span class="badge ok">RBF YES</span>' : '<span class="badge warn">RBF NO</span>';
+      const items = [...(data.findings || []), ...(data.recommended_actions || [])]
+        .map(x => `<li>${esc(x)}</li>`).join('');
+      summary = `<div class="kv">
+        <div><small>Status</small>${badge}</div>
+        <div><small>Fee Rate</small><code>${esc(data.fee_rate_sat_vb)} sat/vB (${esc(data.fee_sats)} sats / ${esc(data.vsize)} vB)</code></div>
+        <div><small>Signaling</small>${rbf} · SegWit: <code>${data.segwit ? 'YES' : 'NO'}</code></div>
+        <div><small>Unconfirmed Parents</small><code>${(data.unconfirmed_parents || []).length}</code></div>
+      </div>
+      <ul class="findings">${items}</ul>`;
+    } else if (mode === 'raw') {
+      summary = `<div class="kv">
+        <div><small>txid</small><code>${esc(data.txid)}</code></div>
+        <div><small>Size / Weight</small><code>${data.total_bytes} B · ${data.weight} WU · ${data.vsize} vB</code></div>
+        <div><small>SegWit / RBF</small><code>segwit=${data.segwit} · rbf=${data.rbf_signaled}</code></div>
+        <div><small>Total Output</small><code>${Number(data.total_output_sats).toLocaleString()} sats</code></div>
+      </div>`;
+    }
+    resultEl.innerHTML = `${summary}<details><summary style="cursor:pointer;color:var(--muted);margin-top:10px;">Raw JSON</summary><pre>${esc(JSON.stringify(data, null, 2))}</pre></details>`;
+  }
+
+  async function runInspect() {
+    submitBtn.disabled = true;
+    resultEl.innerHTML = '<div class="sub" style="margin-top:12px;">Inspecting…</div>';
+    try {
+      const data = await api({ mode, q: queryEl.value, network: netEl.value });
+      renderResult(data);
+    } catch (err) {
+      resultEl.innerHTML = `<div style="margin-top:12px;"><span class="badge bad">ERROR</span> ${esc(err.message)}</div>`;
+    } finally {
+      submitBtn.disabled = false;
+    }
+  }
+
+  document.getElementById('form').addEventListener('submit', e => { e.preventDefault(); runInspect(); });
+  document.getElementById('btnRecent').addEventListener('click', async () => {
+    setMode('tx');
+    resultEl.innerHTML = '<div class="sub" style="margin-top:12px;">Fetching latest mempool txid…</div>';
+    try {
+      const r = await api({ mode: 'recent', network: netEl.value });
+      queryEl.value = r.txid;
+      await runInspect();
+    } catch (err) {
+      resultEl.innerHTML = `<div style="margin-top:12px;"><span class="badge bad">ERROR</span> ${esc(err.message)}</div>`;
+    }
+  });
+  document.getElementById('btnTaproot').addEventListener('click', () => {
+    setMode('addr');
+    queryEl.value = 'bc1p0xlxvlhemja6c4dqv22uapctqupfhlxm9h8z3k2e72q4k9hcz7vqzk5jj0';
+    runInspect();
+  });
+  document.getElementById('btnP2PKH').addEventListener('click', () => {
+    setMode('addr');
+    queryEl.value = '1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa';
+    runInspect();
+  });
+</script>
+</body>
+</html>
