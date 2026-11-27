@@ -502,6 +502,8 @@ def diagnose_tx(txid: str, network: str = "mainnet", api_url: str | None = None)
         "fee_rate_sat_vb": fee_rate,
         "rbf_signaled": decoded.rbf_signaled,
         "segwit": decoded.segwit,
+        "input_count": len(decoded.inputs),
+        "outputs": [asdict(o) for o in decoded.outputs],
         "unconfirmed_parents": unconfirmed_parents,
         "recommended_fees_sat_vb": fees,
         "findings": findings,

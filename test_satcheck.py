@@ -131,6 +131,8 @@ def test_diagnose_tx_underpaying_and_unconfirmed_parent(monkeypatch):
     verdict = satcheck.diagnose_tx(SAMPLE_SEGWIT_TXID)
     assert verdict["confirmed"] is False
     assert verdict["fee_rate_sat_vb"] == 1.0
+    assert verdict["input_count"] == 1
+    assert len(verdict["outputs"]) == 2
     assert verdict["unconfirmed_parents"] == ["ab" * 32]
     assert any("purge floor" in f.lower() for f in verdict["findings"])
     assert any("unconfirmed parent" in f.lower() for f in verdict["findings"])
