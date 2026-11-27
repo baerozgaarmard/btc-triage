@@ -235,11 +235,12 @@
     }
     .ledger-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+      grid-template-columns: repeat(4, 1fr);
       border-top: 1px solid var(--rule);
       border-left: 1px solid var(--rule);
       margin-bottom: 16px;
     }
+    .ledger-grid.cols-5 { grid-template-columns: repeat(5, 1fr); }
     .ledger-cell {
       padding: 9px 11px;
       border-right: 1px solid var(--rule);
@@ -340,7 +341,7 @@
       gap: 8px;
     }
     @media (max-width: 640px) {
-      .fee-tape { grid-template-columns: repeat(2, 1fr); }
+      .fee-tape, .ledger-grid, .ledger-grid.cols-5 { grid-template-columns: repeat(2, 1fr); }
       .fee-cell { border-bottom: 1px solid var(--rule); }
     }
   </style>
@@ -523,7 +524,7 @@
 
       body = `
         <div class="status-line"><div>${pill} ${rbfPill}</div><div class="id-readout">${esc(data.txid)}</div></div>
-        <div class="ledger-grid">
+        <div class="ledger-grid cols-5">
           <div class="ledger-cell"><span class="k">Fee Rate</span><span class="v">${esc(data.fee_rate_sat_vb)} sat/vB</span></div>
           <div class="ledger-cell"><span class="k">Total Fee</span><span class="v">${Number(data.fee_sats).toLocaleString()} sats</span></div>
           <div class="ledger-cell"><span class="k">Size / Weight</span><span class="v">${data.vsize} vB (${data.weight} WU)</span></div>
